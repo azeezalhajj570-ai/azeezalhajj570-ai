@@ -4,7 +4,7 @@
   <text x="30" y="38" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="#0f172a">COMMUNITY PROFILE RANK</text>
       <rect x="30" y="58" width="170" height="108" rx="16" fill="#ffffff" stroke="#dbe4ef"/>
       <text x="115" y="135" text-anchor="middle" font-family="Arial,sans-serif" font-size="58" font-weight="800" fill="url(#accent)">C</text>
-      <text x="230" y="100" font-family="Arial,sans-serif" font-size="21" font-weight="700" fill="#0f172a">Model band: top 90.3%</text>
+      <text x="230" y="100" font-family="Arial,sans-serif" font-size="21" font-weight="700" fill="#0f172a">Community grade based on public profile metrics</text>
       <text x="230" y="127" font-family="Arial,sans-serif" font-size="12" fill="#64748b">Public contribution metrics · GitHub Readme Stats scoring model</text>
-      <text x="30" y="192" font-family="Arial,sans-serif" font-size="10" fill="#64748b">Illustrative community grade, not an official GitHub global ranking.</text>
+      <text x="30" y="192" font-family="Arial,sans-serif" font-size="10" fill="#64748b">Not an official GitHub global ranking or leaderboard position.</text>
 </svg>
