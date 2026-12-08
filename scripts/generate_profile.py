@@ -261,13 +261,16 @@ def activity_svg(days: list[dict[str, Any]] | None, theme: str, error: str | Non
     color_map = colors
     cells = []
     month_labels: dict[int, str] = {}
+    seen_months: set[tuple[int, int]] = set()
     lookup = {d["date"]: d for d in days}
     total = 0
     for current in (start + timedelta(days=i) for i in range((last - start).days + 1)):
         col = (current - start).days // 7
         row = (current.weekday() + 1) % 7
-        if current.day <= 7:
+        month_key = (current.year, current.month)
+        if current.day <= 7 and month_key not in seen_months:
             month_labels[col] = current.strftime("%b")
+            seen_months.add(month_key)
         d = lookup.get(current.isoformat())
         if not d:
             continue
@@ -374,13 +377,13 @@ def rank_svg(rank: tuple[str, float] | None, theme: str, error: str | None = Non
         level, percentile = rank
         title = "COMMUNITY PROFILE RANK"
         detail = "Public contribution metrics · GitHub Readme Stats scoring model"
-        percentile_text = f"Model band: top {percentile:.1f}%"
+        percentile_text = "Community grade based on public profile metrics"
     body = f'''<text x="30" y="38" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="{p['text']}">{title}</text>
       <rect x="30" y="58" width="170" height="108" rx="16" fill="{p['panel']}" stroke="{p['line']}"/>
       <text x="115" y="135" text-anchor="middle" font-family="Arial,sans-serif" font-size="58" font-weight="800" fill="url(#accent)">{esc(level)}</text>
       <text x="230" y="100" font-family="Arial,sans-serif" font-size="21" font-weight="700" fill="{p['text']}">{esc(percentile_text)}</text>
       <text x="230" y="127" font-family="Arial,sans-serif" font-size="12" fill="{p['muted']}">{esc(detail)}</text>
-      <text x="30" y="192" font-family="Arial,sans-serif" font-size="10" fill="{p['muted']}">Illustrative community grade, not an official GitHub global ranking.</text>'''
+      <text x="30" y="192" font-family="Arial,sans-serif" font-size="10" fill="{p['muted']}">Not an official GitHub global ranking or leaderboard position.</text>'''
     return base_svg(1000, 215, theme, body)
 
 
