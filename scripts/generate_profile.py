@@ -211,7 +211,7 @@ def fetch_contributions() -> list[dict[str, Any]]:
 
     counts_by_id: dict[str, int] = {}
     for match in re.finditer(
-        r'<tool-tip\b[^>]*\bfor=["\\']([^"\\']+)["\\'][^>]*>(.*?)</tool-tip>',
+        r"""<tool-tip\b[^>]*\bfor=["']([^"']+)["'][^>]*>(.*?)</tool-tip>""",
         page, re.IGNORECASE | re.DOTALL
     ):
         tip_id, tip_html = match.groups()
@@ -222,9 +222,9 @@ def fetch_contributions() -> list[dict[str, Any]]:
     days: list[dict[str, Any]] = []
     for match in re.finditer(r"<td\b([^>]*\bdata-date=[^>]+)>", page, re.IGNORECASE | re.DOTALL):
         attrs = match.group(1)
-        date_match = re.search(r'\bdata-date=["\\'](\\d{4}-\\d{2}-\\d{2})["\\']', attrs)
-        level_match = re.search(r'\bdata-level=["\\']([0-4])["\\']', attrs)
-        id_match = re.search(r'\bid=["\\']([^"\\']+)["\\']', attrs)
+        date_match = re.search(r"""\bdata-date=["'](\d{4}-\d{2}-\d{2})["']""", attrs)
+        level_match = re.search(r"""\bdata-level=["']([0-4])["']""", attrs)
+        id_match = re.search(r"""\bid=["']([^"']+)["']""", attrs)
         if not date_match or not level_match:
             continue
         day_id = id_match.group(1) if id_match else ""
