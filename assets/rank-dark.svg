@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="215" viewBox="0 0 1000 215" role="img">
+  <defs><linearGradient id="accent" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs>
+  <rect width="100%" height="100%" rx="22" fill="#0b1220"/>
+  <text x="30" y="38" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="#e5edf8">COMMUNITY PROFILE RANK</text>
+      <rect x="30" y="58" width="170" height="108" rx="16" fill="#111c2f" stroke="#24344d"/>
+      <text x="115" y="135" text-anchor="middle" font-family="Arial,sans-serif" font-size="58" font-weight="800" fill="url(#accent)">C</text>
+      <text x="230" y="100" font-family="Arial,sans-serif" font-size="21" font-weight="700" fill="#e5edf8">Model band: top 90.3%</text>
+      <text x="230" y="127" font-family="Arial,sans-serif" font-size="12" fill="#94a3b8">Public contribution metrics · GitHub Readme Stats scoring model</text>
+      <text x="30" y="192" font-family="Arial,sans-serif" font-size="10" fill="#94a3b8">Illustrative community grade, not an official GitHub global ranking.</text>
+</svg>
