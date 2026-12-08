@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   group: profile-dashboard
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   update:
@@ -45,5 +45,6 @@ jobs:
             echo "No dashboard changes to commit."
           else
             git commit -m "chore: refresh profile dashboard"
+            git pull --rebase origin main
             git push
           fi
