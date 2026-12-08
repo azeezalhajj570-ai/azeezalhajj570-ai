@@ -78,10 +78,24 @@ I care about systems that are useful in production: observable, maintainable, se
   </picture>
 </p>
 <p align="center">
-  <img src="https://github-readme-activity-graph.vercel.app/graph?username=azeezalhajj570-ai&amp;bg_color=0b1220&amp;color=94a3b8&amp;line=38bdf8&amp;point=a78bfa&amp;area=true&amp;hide_border=true" alt="GitHub contribution activity graph" width="100%" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/activity-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/activity-light.svg" />
+    <img src="./assets/activity-light.svg" alt="GitHub contribution activity heatmap" width="100%" />
+  </picture>
 </p>
 
-<sub>Dashboard charts are generated from public GitHub profile and repository data. Private repositories are never queried or listed. Statistics refresh automatically every week.</sub>
+## GitHub rank
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/rank-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/rank-light.svg" />
+    <img src="./assets/rank-light.svg" alt="Community-style GitHub profile rank estimate" width="100%" />
+  </picture>
+</p>
+
+<sub>The rank is a community-style estimate based on a published scoring model, not an official GitHub global ranking. Charts use public profile and repository data only. Private repository names and contents are not read or displayed. Statistics refresh automatically every week.</sub>
 
 ## Engineering principles
 
