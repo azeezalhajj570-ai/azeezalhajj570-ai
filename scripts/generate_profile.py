@@ -7,8 +7,10 @@ import datetime as dt
 import html
 import json
 import os
+import re
 import sys
 import time
+import math
 import urllib.error
 import urllib.request
 from collections import Counter
@@ -196,14 +198,222 @@ def projects_svg(repos: list[dict[str, Any]], theme: str) -> str:
     return base_svg(1000, 350, theme, body)
 
 
+def fetch_contributions() -> list[dict[str, Any]]:
+    """Fetch GitHub's public contribution-calendar HTML and parse its day cells."""
+    url = f"https://github.com/users/{USERNAME}/contributions"
+    request = urllib.request.Request(url, headers={
+        "User-Agent": "Mozilla/5.0 (compatible; AzeezProfileDashboard/1.0)",
+        "Accept": "text/html,application/xhtml+xml",
+        "Cache-Control": "no-cache",
+    })
+    with urllib.request.urlopen(request, timeout=30) as response:
+        page = response.read().decode("utf-8", "replace")
+
+    counts_by_id: dict[str, int] = {}
+    for match in re.finditer(
+        r'<tool-tip\b[^>]*\bfor=["\\']([^"\\']+)["\\'][^>]*>(.*?)</tool-tip>',
+        page, re.IGNORECASE | re.DOTALL
+    ):
+        tip_id, tip_html = match.groups()
+        tip_text = html.unescape(re.sub(r"<[^>]+>", " ", tip_html))
+        number = re.search(r"\b(\d[\d,]*)\s+contributions?\b", tip_text, re.IGNORECASE)
+        counts_by_id[tip_id] = int(number.group(1).replace(",", "")) if number else 0
+
+    days: list[dict[str, Any]] = []
+    for match in re.finditer(r"<td\b([^>]*\bdata-date=[^>]+)>", page, re.IGNORECASE | re.DOTALL):
+        attrs = match.group(1)
+        date_match = re.search(r'\bdata-date=["\\'](\\d{4}-\\d{2}-\\d{2})["\\']', attrs)
+        level_match = re.search(r'\bdata-level=["\\']([0-4])["\\']', attrs)
+        id_match = re.search(r'\bid=["\\']([^"\\']+)["\\']', attrs)
+        if not date_match or not level_match:
+            continue
+        day_id = id_match.group(1) if id_match else ""
+        days.append({
+            "date": date_match.group(1),
+            "level": int(level_match.group(1)),
+            "count": counts_by_id.get(day_id, 0 if int(level_match.group(1)) == 0 else None),
+        })
+
+    days.sort(key=lambda x: x["date"])
+    if not days:
+        raise RuntimeError("GitHub contribution calendar HTML contained no parseable day cells")
+    return days
+
+
+def activity_svg(days: list[dict[str, Any]] | None, theme: str, error: str | None = None) -> str:
+    p = PALETTES[theme]
+    if not days:
+        msg = esc(error or "Contribution data is temporarily unavailable")
+        body = f'''<text x="30" y="42" font-family="Arial,sans-serif" font-size="20" font-weight="700" fill="{p['text']}">CONTRIBUTION ACTIVITY</text>
+          <text x="500" y="130" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" fill="{p['muted']}">{msg}</text>
+          <text x="500" y="158" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="{p['muted']}">The chart will refresh on the next successful workflow run.</text>'''
+        return base_svg(1000, 190, theme, body)
+
+    from datetime import date, timedelta
+    parsed = [(date.fromisoformat(d["date"]), d) for d in days]
+    first = parsed[0][0]
+    last = parsed[-1][0]
+    start = first - timedelta(days=(first.weekday() + 1) % 7)  # Sunday
+    colors = [p["panel2"], "#0e4429" if theme == "dark" else "#d1fae5",
+              "#006d32" if theme == "dark" else "#6ee7b7",
+              "#26a641" if theme == "dark" else "#10b981",
+              "#39d353" if theme == "dark" else "#047857"]
+    color_map = colors
+    cells = []
+    month_labels: dict[int, str] = {}
+    lookup = {d["date"]: d for d in days}
+    total = 0
+    for current in (start + timedelta(days=i) for i in range((last - start).days + 1)):
+        col = (current - start).days // 7
+        row = (current.weekday() + 1) % 7
+        if current.day <= 7:
+            month_labels[col] = current.strftime("%b")
+        d = lookup.get(current.isoformat())
+        if not d:
+            continue
+        count = d["count"]
+        if count is not None:
+            total += int(count)
+        level = max(0, min(4, int(d["level"])))
+        x, y = 82 + col * 15, 76 + row * 15
+        label = f"{current.isoformat()}: {count if count is not None else 'activity'} contributions"
+        cells.append(f'<rect x="{x}" y="{y}" width="11" height="11" rx="2" fill="{color_map[level]}"><title>{esc(label)}</title></rect>')
+
+    months = []
+    for col, label in month_labels.items():
+        months.append(f'<text x="{82+col*15}" y="61" font-family="Arial,sans-serif" font-size="10" fill="{p["muted"]}">{label}</text>')
+    day_labels = []
+    for row, label in [(1, "Mon"), (3, "Wed"), (5, "Fri")]:
+        day_labels.append(f'<text x="30" y="{85+row*15}" font-family="Arial,sans-serif" font-size="10" fill="{p["muted"]}">{label}</text>')
+
+    legend = []
+    for i, color in enumerate(color_map):
+        legend.append(f'<rect x="{790+i*17}" y="172" width="11" height="11" rx="2" fill="{color}"/>')
+    body = f'''<text x="30" y="30" font-family="Arial,sans-serif" font-size="20" font-weight="700" fill="{p['text']}">CONTRIBUTION ACTIVITY</text>
+      <text x="30" y="49" font-family="Arial,sans-serif" font-size="11" fill="{p['muted']}">LAST 12 MONTHS · {total:,} CONTRIBUTIONS</text>
+      {''.join(months)}{''.join(day_labels)}{''.join(cells)}
+      <text x="700" y="183" font-family="Arial,sans-serif" font-size="10" fill="{p['muted']}">Less</text>
+      {''.join(legend)}
+      <text x="888" y="183" font-family="Arial,sans-serif" font-size="10" fill="{p['muted']}">More</text>'''
+    return base_svg(1000, 205, theme, body)
+
+
+def get_rank_metrics(repos: list[dict[str, Any]]) -> dict[str, int]:
+    """Fetch public-visible contribution counters using the workflow token."""
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if not token:
+        raise RuntimeError("GH_TOKEN is not available to calculate the community rank")
+    query = """
+    query($login: String!) {
+      user(login: $login) {
+        commits: contributionsCollection { totalCommitContributions }
+        reviews: contributionsCollection { totalPullRequestReviewContributions }
+        pullRequests(first: 1) { totalCount }
+        openIssues: issues(states: OPEN, first: 1) { totalCount }
+        closedIssues: issues(states: CLOSED, first: 1) { totalCount }
+      }
+    }
+    """
+    payload = json.dumps({"query": query, "variables": {"login": USERNAME}}).encode()
+    request = urllib.request.Request(
+        "https://api.github.com/graphql",
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+            "User-Agent": "azeez-profile-dashboard",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        result = json.loads(response.read().decode("utf-8"))
+    if result.get("errors") or not result.get("data", {}).get("user"):
+        raise RuntimeError(f"GitHub GraphQL rank query failed: {result.get('errors', 'user not found')}")
+    user = result["data"]["user"]
+    return {
+        "commits": int(user["commits"]["totalCommitContributions"]),
+        "reviews": int(user["reviews"]["totalPullRequestReviewContributions"]),
+        "prs": int(user["pullRequests"]["totalCount"]),
+        "issues": int(user["openIssues"]["totalCount"]) + int(user["closedIssues"]["totalCount"]),
+        "stars": sum(int(r.get("stargazers_count", 0)) for r in repos),
+        "followers": int(api_get(f"https://api.github.com/users/{USERNAME}")["followers"]),
+    }
+
+
+def calculate_community_rank(metrics: dict[str, int]) -> tuple[str, float]:
+    """Same published weighted CDF model used by GitHub Readme Stats; not an official GitHub rank."""
+    def exponential_cdf(x: float) -> float:
+        return 1 - 2 ** (-x)
+
+    def log_normal_cdf(x: float) -> float:
+        return x / (1 + x) if x > 0 else 0.0
+
+    weights = [
+        (2, exponential_cdf(metrics["commits"] / 250)),
+        (3, exponential_cdf(metrics["prs"] / 50)),
+        (1, exponential_cdf(metrics["issues"] / 25)),
+        (1, exponential_cdf(metrics["reviews"] / 2)),
+        (4, log_normal_cdf(metrics["stars"] / 50)),
+        (1, log_normal_cdf(metrics["followers"] / 10)),
+    ]
+    percentile = max(0.0, min(100.0, (1 - sum(w * v for w, v in weights) / 12) * 100))
+    levels = ["S", "A+", "A", "A-", "B+", "B", "B-", "C+", "C"]
+    thresholds = [1, 12.5, 25, 37.5, 50, 62.5, 75, 87.5, 100]
+    level = next((levels[i] for i, threshold in enumerate(thresholds) if percentile <= threshold), "C")
+    return level, percentile
+
+
+def rank_svg(rank: tuple[str, float] | None, theme: str, error: str | None = None) -> str:
+    p = PALETTES[theme]
+    if rank is None:
+        title = "RANK ESTIMATE UNAVAILABLE"
+        detail = esc(error or "Rank metrics could not be loaded")
+        level = "—"
+        percentile_text = "Refresh the workflow to retry"
+    else:
+        level, percentile = rank
+        title = "COMMUNITY PROFILE RANK"
+        detail = "Public contribution metrics · GitHub Readme Stats scoring model"
+        percentile_text = f"Model band: top {percentile:.1f}%"
+    body = f'''<text x="30" y="38" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="{p['text']}">{title}</text>
+      <rect x="30" y="58" width="170" height="108" rx="16" fill="{p['panel']}" stroke="{p['line']}"/>
+      <text x="115" y="135" text-anchor="middle" font-family="Arial,sans-serif" font-size="58" font-weight="800" fill="url(#accent)">{esc(level)}</text>
+      <text x="230" y="100" font-family="Arial,sans-serif" font-size="21" font-weight="700" fill="{p['text']}">{esc(percentile_text)}</text>
+      <text x="230" y="127" font-family="Arial,sans-serif" font-size="12" fill="{p['muted']}">{esc(detail)}</text>
+      <text x="30" y="192" font-family="Arial,sans-serif" font-size="10" fill="{p['muted']}">Illustrative community grade, not an official GitHub global ranking.</text>'''
+    return base_svg(1000, 215, theme, body)
+
+
 def main() -> None:
     profile, repos = get_public_data()
     os.makedirs(OUT, exist_ok=True)
+
+    try:
+        contribution_days = fetch_contributions()
+        contribution_error = None
+        print(f"Fetched {len(contribution_days)} public contribution days")
+    except Exception as exc:
+        contribution_days = None
+        contribution_error = f"Contribution graph unavailable: {type(exc).__name__}"
+        print(contribution_error, file=sys.stderr)
+
+    try:
+        rank_metrics = get_rank_metrics(repos)
+        rank = calculate_community_rank(rank_metrics)
+        rank_error = None
+        print(f"Community rank model: {rank[0]} (top {rank[1]:.1f}% band)")
+    except Exception as exc:
+        rank = None
+        rank_error = f"Rank estimate unavailable: {type(exc).__name__}"
+        print(rank_error, file=sys.stderr)
+
     for theme in ("dark", "light"):
         write_svg(f"profile-banner-{theme}.svg", banner(theme))
         write_svg(f"stats-{theme}.svg", stats_svg(profile, repos, theme))
         write_svg(f"languages-{theme}.svg", languages_svg(repos, theme))
         write_svg(f"projects-{theme}.svg", projects_svg(repos, theme))
+        write_svg(f"activity-{theme}.svg", activity_svg(contribution_days, theme, contribution_error))
+        write_svg(f"rank-{theme}.svg", rank_svg(rank, theme, rank_error))
     print(f"Updated profile assets for {USERNAME}: {len(repos)} public project repositories")
 
 
