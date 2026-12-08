@@ -33,6 +33,7 @@ jobs:
       - name: Generate SVG dashboard
         env:
           GITHUB_USERNAME: azeezalhajj570-ai
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/generate_profile.py
 
       - name: Commit refreshed dashboard
